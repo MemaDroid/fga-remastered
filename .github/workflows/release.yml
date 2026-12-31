@@ -1,0 +1,45 @@
+name: Release (Windows)
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  windows:
+    name: Сборка Windows-билда и релиз
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Скачать Godot 4.8 и шаблоны экспорта
+        run: |
+          curl -sL -o godot.zip \
+            https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q godot.zip
+          mv Godot_v4.8-stable_linux.x86_64 godot
+
+          curl -sL -o templates.tpz \
+            https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates/4.8.stable
+          unzip -j -q templates.tpz "templates/windows_release_x86_64.exe" \
+            -d ~/.local/share/godot/export_templates/4.8.stable/
+
+      - name: Импорт ресурсов
+        run: ./godot --headless --path . --import
+
+      - name: Экспорт Windows-билда (один exe со встроенным pck)
+        run: |
+          mkdir -p build
+          ./godot --headless --path . --export-release "Windows Desktop" build/fga-remastered.exe
+          ls -lh build/
+
+      - name: Создать релиз с билдом
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --title "FGA Remastered $GITHUB_REF_NAME" \
+            --notes-file .github/release-notes.md \
+            build/fga-remastered.exe

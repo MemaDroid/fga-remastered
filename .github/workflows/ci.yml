@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  selftest:
+    name: Автотест геймплея (headless)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Скачать Godot 4.8
+        run: |
+          curl -sL -o godot.zip \
+            https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q godot.zip
+          mv Godot_v4.8-stable_linux.x86_64 godot
+
+      - name: Импорт ресурсов
+        run: ./godot --headless --path . --import
+
+      - name: Автотест всей геймплейной базы
+        run: |
+          set -o pipefail
+          ./godot --headless --path . -- --selftest | tee selftest.log
+          grep -q "SELFTEST PASS" selftest.log

@@ -1,5 +1,17 @@
 # FGA Remastered — ночной открытый город (мини-GTA)
 
+[![Godot 4.8](https://img.shields.io/badge/Godot-4.8-478CBF?logo=godotengine&logoColor=white)](https://godotengine.org)
+[![CI](https://github.com/MemaDroid/fga-remastered/actions/workflows/ci.yml/badge.svg)](https://github.com/MemaDroid/fga-remastered/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/MemaDroid/fga-remastered?logo=github&color=orange)](https://github.com/MemaDroid/fga-remastered/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+**Скачать для Windows:** [последний релиз](https://github.com/MemaDroid/fga-remastered/releases/latest) —
+один `fga-remastered.exe`, без установки. Linux — из исходников: `./run.sh`.
+
+![Улица](screenshots/01-ulica.png)
+![Город сверху](screenshots/02-gorod-sverhu.png)
+![Погоня](screenshots/07-vid-pogoni.png)
+
 Godot 4: процедурный город, персонаж от третьего лица, управляемые машины,
 трафик-боты, пешеходы, стрельба и розыск с полицией — плюс миникарта-радар,
 здоровье/броня/деньги с «WASTED», цикл заданий за деньги, время суток
@@ -23,6 +35,10 @@ CPU-время симуляции ~3 мс/кадр (headless-замер: 0.66 м
 2.3 мс physics). Клавиша **P** переключает Низкая/Средняя/Высокая.
 
 ## Запуск
+
+| Windows | Linux |
+|---|---|
+| [Скачать релиз](https://github.com/MemaDroid/fga-remastered/releases/latest) — один exe, без установки | `./run.sh` (нужен [Godot 4.8](https://godotengine.org/download)) |
 
 ```bash
 ./run.sh                # играть
@@ -153,6 +169,10 @@ shaders/*.gdshader   небо, земля, тротуар, фасады, нео�
 тюнинг машин — константы `car.gd`; районы города — `city.gd`; время
 суток — пресеты `daycycle.gd::PRESETS`; задания — радиус зачёта
 и награды в `missions.gd`.
+
+## Лицензия
+
+MIT — см. [LICENSE](LICENSE). Играй, форкай, строй свой город.
 
 Важно (Godot 4.8): анимировать инстансы MultiMesh нужно через
 `mm.buffer = PackedFloat32Array(...)` — вызов `set_instance_transform`
