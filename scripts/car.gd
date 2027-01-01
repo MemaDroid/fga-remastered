@@ -215,66 +215,118 @@ func _build_model() -> void:
 	_model.name = "Model"
 	add_child(_model)
 
+	# материалы: металлик-краска, тонированное стекло,
+	# тёмный пластик деталей, литые диски
+	# (clearcoat не включаем: на UHD 630 фрагментная цена не оправдывает
+	# себя — металлик и лак-roughness уже дают «автомобильный» вид)
 	var paint := StandardMaterial3D.new()
 	paint.albedo_color = paint_color
-	paint.metallic = 0.35
-	paint.roughness = 0.35
+	paint.metallic = 0.55
+	paint.roughness = 0.28
 	var dark := StandardMaterial3D.new()
 	dark.albedo_color = Color(0.05, 0.05, 0.06)
-	dark.roughness = 0.7
+	dark.metallic = 0.15
+	dark.roughness = 0.65
 	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.04, 0.05, 0.08)
-	glass.metallic = 0.6
-	glass.roughness = 0.2
+	glass.albedo_color = Color(0.03, 0.04, 0.06)
+	glass.metallic = 0.75
+	glass.roughness = 0.12
 	var rubber := StandardMaterial3D.new()
 	rubber.albedo_color = Color(0.03, 0.03, 0.035)
 	rubber.roughness = 0.95
+	var rim := StandardMaterial3D.new()
+	rim.albedo_color = Color(0.62, 0.64, 0.66)
+	rim.metallic = 0.8
+	rim.roughness = 0.35
 	_tail_mat = StandardMaterial3D.new()
-	_tail_mat.albedo_color = Color(0.5, 0.05, 0.05)
+	_tail_mat.albedo_color = Color(0.45, 0.04, 0.04)
 	_tail_mat.emission_enabled = true
-	_tail_mat.emission = Color(1.0, 0.1, 0.08)
+	_tail_mat.emission = Color(1.0, 0.08, 0.05)
 	_tail_mat.emission_energy_multiplier = 0.7
 	var head_mat := StandardMaterial3D.new()
-	head_mat.albedo_color = Color(0.9, 0.85, 0.7)
+	head_mat.albedo_color = Color(0.85, 0.88, 0.92)
 	head_mat.emission_enabled = true
-	head_mat.emission = Color(1.0, 0.9, 0.7)
+	head_mat.emission = Color(0.85, 0.92, 1.0)
 	head_mat.emission_energy_multiplier = 5.0
 
-	# вариации кузова: 0 — седан, 1 — высокий фургон, 2 — короткий компакт
+	# геометрия по кузовам: 0 — седан, 1 — высокий фургон, 2 — компакт
 	var len := 4.05
 	var wid := 1.72
 	var hgt := 0.5
 	var body_y := 0.62
-	var cabin_size := Vector3(1.5, 0.44, 2.0)
-	var cabin_at := Vector3(0.0, 1.06, 0.25)
+	var glass_size := Vector3(1.48, 0.34, 1.9)
+	var glass_at := Vector3(0.0, 1.04, 0.2)
+	var roof_size := Vector3(1.4, 0.07, 1.8)
+	var roof_at := Vector3(0.0, 1.245, 0.2)
 	var wheel_z := 1.35
+	var mirror_at := Vector3(0.95, 1.0, -0.55)
+	var grille_size := Vector3(0.95, 0.14, 0.06)
+	var grille_y := 0.55
 	match body_kind:
 		1:
 			len = 4.6
 			wid = 1.78
 			hgt = 0.95
 			body_y = 0.85
-			cabin_size = Vector3(1.5, 0.4, 0.75)
-			cabin_at = Vector3(0.0, 1.28, -1.55)
+			glass_size = Vector3(1.5, 0.42, 0.7)
+			glass_at = Vector3(0.0, 1.14, -1.6)
+			roof_size = Vector3(1.72, 0.06, 4.4)
+			roof_at = Vector3(0.0, 1.355, 0.0)
 			wheel_z = 1.6
+			mirror_at = Vector3(0.97, 1.15, -1.0)
+			grille_size = Vector3(0.8, 0.3, 0.06)
+			grille_y = 0.6
 		2:
 			len = 3.25
 			wid = 1.6
-			cabin_size = Vector3(1.42, 0.4, 1.55)
-			cabin_at = Vector3(0.0, 0.99, 0.4)
+			glass_size = Vector3(1.4, 0.34, 1.5)
+			glass_at = Vector3(0.0, 1.02, 0.35)
+			roof_size = Vector3(1.32, 0.07, 1.4)
+			roof_at = Vector3(0.0, 1.225, 0.35)
 			wheel_z = 1.0
+			mirror_at = Vector3(0.87, 0.98, -0.35)
 
-	# корпус, салон, порог
-	_box(Vector3(wid, hgt, len), paint, Vector3(0.0, body_y, 0.0))
-	_box(cabin_size, glass, cabin_at)
-	_box(Vector3(wid - 0.12, 0.22, len - 0.15), dark, Vector3(0.0, 0.35, 0.0))
-	# фары (перед, -Z) и стопы (зад, +Z)
-	var lamp_y := 0.75 if body_kind == 1 else 0.62
-	var fz := len * 0.5 + 0.02
-	_head_nodes.push_back(_box(Vector3(0.3, 0.1, 0.06), head_mat, Vector3(-0.55, lamp_y, -fz)))
-	_head_nodes.push_back(_box(Vector3(0.3, 0.1, 0.06), head_mat, Vector3(0.55, lamp_y, -fz)))
-	_box(Vector3(0.34, 0.09, 0.06), _tail_mat, Vector3(-0.55, lamp_y + 0.04, fz))
-	_box(Vector3(0.34, 0.09, 0.06), _tail_mat, Vector3(0.55, lamp_y + 0.04, fz))
+	var unit := BoxMesh.new()
+	unit.size = Vector3.ONE
+	var fz := len * 0.5
+
+	# корпус и крыша — один меш краски (минус draw call)
+	_merged(paint, unit, [
+		[Vector3(wid, hgt, len), Vector3(0.0, body_y, 0.0)],
+		[roof_size, roof_at],
+	])
+	# стекло салона / лобовое
+	_box(glass_size, glass, glass_at)
+	# детали одним мешем: юбка-порог, бампера, решётка, зеркала, выхлоп
+	_merged(dark, unit, [
+		[Vector3(wid - 0.12, 0.22, len - 0.15), Vector3(0.0, 0.35, 0.0)],
+		[Vector3(wid + 0.04, 0.24, 0.34), Vector3(0.0, 0.42, -(fz - 0.10))],
+		[Vector3(wid + 0.04, 0.24, 0.34), Vector3(0.0, 0.42, fz - 0.10)],
+		[grille_size, Vector3(0.0, grille_y, -(fz + 0.005))],
+		[Vector3(0.26, 0.09, 0.1), Vector3(mirror_at.x, mirror_at.y, mirror_at.z)],
+		[Vector3(0.26, 0.09, 0.1), Vector3(-mirror_at.x, mirror_at.y, mirror_at.z)],
+		[Vector3(0.07, 0.07, 0.14), Vector3(0.42, 0.36, fz + 0.03)],
+		[Vector3(0.07, 0.07, 0.14), Vector3(-0.42, 0.36, fz + 0.03)],
+	]).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# свет «полосой»: спереди холодная DRL, сзади красная
+	var head_bar := _box(Vector3(wid - 0.34, 0.06, 0.07), head_mat, Vector3(0.0, 0.74, -(fz + 0.02)))
+	head_bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_head_nodes.push_back(head_bar)
+	var tail_bar := _box(Vector3(wid - 0.34, 0.055, 0.07), _tail_mat, Vector3(0.0, 0.76, fz + 0.02))
+	tail_bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# литые диски одним мешем (диск круглый — вращение не видно)
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.19
+	disc.bottom_radius = 0.19
+	disc.height = 0.28
+	disc.radial_segments = 10
+	var rim_xfms: Array = []
+	for x in [-0.84, 0.84]:
+		for z in [-wheel_z, wheel_z]:
+			rim_xfms.push_back(Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(x, 0.34, z)))
+	_merged_xfms(rim, disc, rim_xfms).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# колёса: пивот (передние поворачиваются) + узел вращения + меш
 	for x in [-0.84, 0.84]:
@@ -288,7 +340,7 @@ func _build_model() -> void:
 			var wm := CylinderMesh.new()
 			wm.top_radius = WHEEL_R
 			wm.bottom_radius = WHEEL_R
-			wm.height = 0.24
+			wm.height = 0.26
 			wm.radial_segments = 12
 			w.mesh = wm
 			w.material_override = rubber
@@ -329,7 +381,33 @@ func _build_model() -> void:
 	pmat.shader = load("res://shaders/pool.gdshader")
 	pool.material_override = pmat
 	pool.position = Vector3(0.0, 0.07, -6.4)
+	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_model.add_child(pool)
 	_pool = pool
 
 	lights_on(false)
+
+
+## Несколько боксов одним мешем — детали почти бесплатно по draw call'ам.
+func _merged(mat: Material, base: Mesh, parts: Array) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.set_material(mat)
+	for p in parts:
+		st.append_from(base, 0, Transform3D(Basis.from_scale(p[0]), p[1]))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	_model.add_child(mi)
+	return mi
+
+
+func _merged_xfms(mat: Material, base: Mesh, xfms: Array) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.set_material(mat)
+	for xf in xfms:
+		st.append_from(base, 0, xf)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	_model.add_child(mi)
+	return mi

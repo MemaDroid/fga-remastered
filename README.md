@@ -11,6 +11,7 @@
 ![Улица](screenshots/01-ulica.png)
 ![Город сверху](screenshots/02-gorod-sverhu.png)
 ![Погоня](screenshots/07-vid-pogoni.png)
+![Машины крупно](screenshots/10-mashiny-detalno.png)
 
 Godot 4: процедурный город, персонаж от третьего лица, управляемые машины,
 трафик-боты, пешеходы, стрельба и розыск с полицией — плюс миникарта-радар,

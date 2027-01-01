@@ -61,6 +61,8 @@ void fragment() {
 		col = mix(col, col * 0.62, slab * 0.7);
 		// цоколь чуть темнее
 		col *= mix(0.72, 1.0, smoothstep(0.0, 2.2, fy));
+		// лёгкая вариация тона по этажам — фасад не «плоский»
+		col *= 0.96 + 0.08 * h21(vec2(fid + seed * 13.7, seed * 3.0));
 
 		vec3 emit = vec3(0.0);
 
@@ -88,6 +90,13 @@ void fragment() {
 			} else {
 				col = glass_dark * (1.0 + 0.5 * h21(vec2(cid, fid)));
 			}
+		}
+
+		// потёки-грязь под окнами (не на витринах)
+		if (winx && inf > 2.52 && inf < 2.88 && (commercial < 0.5 || fid > 0.5)) {
+			float grime = smoothstep(2.52, 2.62, inf) * (1.0 - smoothstep(2.78, 2.88, inf));
+			float wcenter = smoothstep(0.3, 0.38, wu) * (1.0 - smoothstep(0.62, 0.7, wu));
+			col = mix(col, col * 0.8, grime * wcenter * 0.55);
 		}
 
 		// цветная «корона» у крыши

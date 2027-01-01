@@ -59,6 +59,10 @@ void fragment() {
 			float tv = 0.88 + 0.24 * h21(floor(xz / 2.0));
 			col = pavement_col * tv;
 			col = mix(col, col * 0.5, jline);
+			// пятна-выцветы на части плиток — тротуар «в возрасте»
+			float blob = smoothstep(0.33, 0.05, length(tf - vec2(0.5)));
+			float rnd = h21(floor(xz / 2.0) + 17.0);
+			col = mix(col, col * 0.8, blob * step(0.84, rnd) * 0.55);
 		}
 		// бордюрная лента по краю платформы
 		vec2 bc = (floor(xz / 46.0) + 0.5) * 46.0;

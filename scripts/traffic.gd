@@ -148,7 +148,7 @@ func update(delta: float, ppos: Vector3, drive_mode: bool, peds_mgr) -> void:
 			_car_buf[o + 4] = b.x.y
 			_car_buf[o + 5] = b.y.y
 			_car_buf[o + 6] = b.z.y
-			_car_buf[o + 7] = bp.y + 0.7
+			_car_buf[o + 7] = bp.y + 0.75
 			_car_buf[o + 8] = b.x.z
 			_car_buf[o + 9] = b.y.z
 			_car_buf[o + 10] = b.z.z
@@ -594,7 +594,7 @@ func _build_impostor() -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	var box := BoxMesh.new()
-	box.size = Vector3(1.72, 0.95, 4.05)
+	box.size = Vector3(1.72, 1.0, 4.05)
 	mm.mesh = box
 	mm.instance_count = MAX_BOTS
 	_car_buf.resize(MAX_BOTS * 16)

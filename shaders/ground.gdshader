@@ -69,6 +69,10 @@ void fragment() {
 		col = mix(col, paint_col * 0.9, center * 0.85);
 		col = mix(col, paint_col * 0.8, edge * 0.6);
 		col = mix(col, paint_col, zebra * 0.65);
+		// накат колёс: две тёмные полосы в каждой полосе (вне перекрёстков)
+		float lx = abs(mod(xz.x, 6.0) - 3.0);
+		float track = smoothstep(0.6, 0.78, lx) * (1.0 - smoothstep(1.0, 1.2, lx));
+		col = mix(col, col * 0.74, track * step(9.0, dd.y) * 0.85);
 	} else if (rz && !rx) {
 		float dash = step(0.5, fract(xz.x / 7.0));
 		float center = (1.0 - smoothstep(0.10, 0.16, dd.y)) * dash * step(9.0, dd.x);
@@ -78,7 +82,14 @@ void fragment() {
 		col = mix(col, paint_col * 0.9, center * 0.85);
 		col = mix(col, paint_col * 0.8, edge * 0.6);
 		col = mix(col, paint_col, zebra * 0.65);
+		// накат колёс — поперёк
+		float ly = abs(mod(xz.y, 6.0) - 3.0);
+		float track = smoothstep(0.6, 0.78, ly) * (1.0 - smoothstep(1.0, 1.2, ly));
+		col = mix(col, col * 0.74, track * step(9.0, dd.x) * 0.85);
 	}
+
+	// крупнопятнистый износ покрытия
+	col *= 0.94 + 0.12 * h21(floor(xz / 13.0));
 
 	float glow = lamp_glow(xz);
 	col += lamp_col * glow * 0.24 * lamp_boost;
