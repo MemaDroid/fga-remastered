@@ -5,7 +5,7 @@
 #   ./run.sh -e              открыть в редакторе Godot
 #   ./run.sh -- --seed=123   другой сид генерации города
 #   ./run.sh -- --fps        замер FPS (2 фазы: фикс. масштаб, потом адаптивный)
-#   ./run.sh -- --shot=1     скриншот (1–4) в .shots/
+#   ./run.sh -- --shot=1     скриншот (1–8) в .shots/  (8 — главное меню)
 #   ./run.sh -- --selftest   автопроверка коллизий/физики
 #
 # Godot ищется так: $GODOT_BIN → godot4 в PATH → godot в PATH → ~/.local/bin/godot4.

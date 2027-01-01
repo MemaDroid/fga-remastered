@@ -13,6 +13,12 @@ var _save_label: Label
 var _look_buttons: Array = []
 
 
+## Список внешностей передаётся ДО add_child: в _ready() по нему
+## строятся кнопки выбора персонажа.
+func set_looks(arr: Array) -> void:
+	looks = arr
+
+
 func _ready() -> void:
 	layer = 20
 	process_mode = Node.PROCESS_MODE_ALWAYS

@@ -4,7 +4,7 @@ extends Node3D
 ## броня/деньги, цикл заданий, время суток (День/Закат/Ночь) и
 ## пауза-меню. Режимы: walk / drive.
 ## Тестовые режимы:
-##   godot --path . -- --shot=1..7   скриншот, выход
+##   godot --path . -- --shot=1..8   скриншот, выход (8 — главное меню)
 ##   godot --path . -- --fps         двухфазный замер FPS, выход
 ##   godot --path . -- --selftest    автопроверка всей геймплейной базы
 ##   godot --path . -- --seed=123    другой сид генерации
@@ -728,18 +728,22 @@ func _menu_continue() -> void:
 # ------------------------------------------------------------- главное меню
 ## Стартовое меню: мир за ним живёт (город — фон), игрок заморожен.
 func _setup_main_menu() -> void:
+	var m = MainMenuG.new()
+	m.set_looks(LOOKS)
+	m.on_play = Callable(self, "_menu_play")
+	m.on_save = Callable(self, "_do_save")
+	m.on_load = Callable(self, "_do_load")
+	m.on_look = Callable(self, "_apply_look")
+	add_child(m)
+	main_menu = m
+	# Флаги «мы в меню» ставим только когда меню уже построено и видно:
+	# иначе любая ошибка выше оставила бы игру замёрзшей без меню,
+	# без движения и без камеры (так и случилось в первом билде 1.2.0).
 	in_menu = true
 	player.frozen = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	main_menu = MainMenuG.new()
-	main_menu.set_looks(LOOKS)
-	main_menu.on_play = Callable(self, "_menu_play")
-	main_menu.on_save = Callable(self, "_do_save")
-	main_menu.on_load = Callable(self, "_do_load")
-	main_menu.on_look = Callable(self, "_apply_look")
-	add_child(main_menu)
-	main_menu.open(_save_info())
-	main_menu.highlight_look(look_idx)
+	m.open(_save_info())
+	m.highlight_look(look_idx)
 	# возврат курсора/фокуса в окно — перевзять мышь (Wayland её отпускает)
 	var win := get_window()
 	win.mouse_entered.connect(_on_window_return)
@@ -1226,11 +1230,23 @@ func _setup_hud() -> void:
 
 
 # ------------------------------------------------------------------ тест-режимы
-## Автопроверка: земля, физика персонажа, езда, посадка/выход, пешеходы,
-## трафик-бот (едет и тормозит перед игроком), стрельба, сброс розыска.
+## Автопроверка: главное меню («Играть» размораживает и берёт мышь),
+## земля, физика персонажа, езда, посадка/выход, пешеходы, трафик-бот
+## (едет и тормозит перед игроком), стрельба, сброс розыска, плотность
+## и сохранение/загрузка.
 func _selftest() -> void:
 	var ok := true
 	var ground_fn: Callable = city_data["ground"]
+
+	# 0) главное меню: открывается, «Играть» размораживает и захватывает мышь
+	_setup_main_menu()
+	if main_menu == null or not main_menu.visible:
+		print("FAIL main menu visible")
+		ok = false
+	main_menu._play()
+	if in_menu or not _captured or player.frozen:
+		print("FAIL menu play: in_menu=", in_menu, " captured=", _captured, " frozen=", player.frozen)
+		ok = false
 
 	# 1) высота земли
 	var checks := [
@@ -1405,6 +1421,36 @@ func _selftest() -> void:
 		print("FAIL density low: ", traffic.active_bots(), "/", peds.active_count)
 		ok = false
 
+	# 12) сохранение/загрузка: полный круг через user://fga_save.json
+	# (реальный сейв игрока бережём — восстанавливаем его после проверки)
+	var save_backup: Variant = null
+	if FileAccess.file_exists(SAVE_PATH):
+		var bf := FileAccess.open(SAVE_PATH, FileAccess.READ)
+		save_backup = bf.get_as_text()
+		bf.close()
+	money = 777
+	hp = 66.0
+	armor = 40.0
+	var smsg: String = _do_save()
+	if not smsg.begins_with("Сохранено"):
+		print("FAIL save: ", smsg)
+		ok = false
+	money = 0
+	hp = 100.0
+	armor = 0.0
+	var lmsg: String = _do_load()
+	if not lmsg.begins_with("Загружено") or money != 777 or hp != 66.0 or armor != 40.0:
+		print("FAIL load: ", lmsg, " money=", money, " hp=", hp, " armor=", armor)
+		ok = false
+	if save_backup != null:
+		var rf := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+		rf.store_string(save_backup)
+		rf.close()
+	else:
+		var d := DirAccess.open("user://")
+		if d != null and d.file_exists("fga_save.json"):
+			d.remove("fga_save.json")
+
 	print("SELFTEST ", "PASS" if ok else "FAIL")
 	get_tree().quit()
 
@@ -1436,12 +1482,18 @@ func _setup_shot(n: int) -> void:
 		7:
 			pos = cars[0].position + Vector3(0.0, 2.7, 6.5)
 			look = cars[0].position + Vector3(0.0, 1.0, -8.0)
+		8:
+			pos = Vector3(-150.0, 90.0, 190.0)
+			look = Vector3(0.0, 8.0, 0.0)
 		_:
 			pos = city_data["spawn"] + Vector3(2.6, 2.2, 2.6)
 			look = Vector3(-40.0, 6.0, -120.0)
 	_shot_cam_pos = pos
 	_shot_cam_look = look
 	_shot = n
+	if n == 8:
+		# кадр главного меню: живой город за ним — фон
+		_setup_main_menu()
 
 
 func _save_shot() -> void:
