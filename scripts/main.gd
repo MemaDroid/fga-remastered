@@ -20,6 +20,7 @@ const DayG := preload("res://scripts/daycycle.gd")
 const MiniG := preload("res://scripts/minimap.gd")
 const MissionsG := preload("res://scripts/missions.gd")
 const MenuG := preload("res://scripts/menu.gd")
+const MainMenuG := preload("res://scripts/mainmenu.gd")
 
 const DEFAULT_SEED := 20261231
 const PLATFORM_H := 0.18
@@ -35,6 +36,17 @@ const FIRE_RATE := 0.13
 const FIRE_DIST := 90.0
 const WANTED_HIDE_TIME := 12.0
 const DENSITY_NAMES := ["Низкая", "Средняя", "Высокая"]
+
+## Внешность персонажа (выбор в главном меню)
+const LOOKS := [
+	{"name": "Куртка", "jacket": Color(0.98, 0.45, 0.1), "pants": Color(0.1, 0.1, 0.13),
+		"skin": Color(0.85, 0.62, 0.5), "cap": Color(0.08, 0.07, 0.09)},
+	{"name": "Ночной", "jacket": Color(0.18, 0.2, 0.3), "pants": Color(0.08, 0.08, 0.1),
+		"skin": Color(0.88, 0.7, 0.58), "cap": Color(0.85, 0.87, 0.92)},
+	{"name": "Уличный", "jacket": Color(0.2, 0.65, 0.3), "pants": Color(0.15, 0.25, 0.45),
+		"skin": Color(0.72, 0.52, 0.38), "cap": Color(0.75, 0.15, 0.12)},
+]
+const SAVE_PATH := "user://fga_save.json"
 
 const HUD_TEXT := "WASD — идти · Shift — бег · Space — прыжок · ЛКМ — огонь · F/E — машина · T — время суток · P — плотность\nВ машине: WASD — газ и руль · Space — ручник · Esc — меню · F11 — весь экран"
 
@@ -115,6 +127,11 @@ var _mission_last := "~"
 # --- плотность города (клавиша P): 0 Низкая / 1 Средняя / 2 Высокая ---
 var density := 2
 
+# --- главное меню запуска: играть / сохранить / персонаж ---
+var in_menu := false
+var look_idx := 0
+var main_menu
+
 var _shot := -1
 var _shot_time := 0.0
 var _shot_saved := false
@@ -189,10 +206,11 @@ func _ready() -> void:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		_adaptive = false
 	else:
-		# пауза-меню — только в обычном игровом режиме
+		# пауза-меню и главное меню — только в обычном игровом режиме
 		menu = MenuG.new()
 		menu.on_continue = Callable(self, "_menu_continue")
 		add_child(menu)
+		_setup_main_menu()
 
 
 func _process(delta: float) -> void:
@@ -605,6 +623,8 @@ func _damage(dmg: float) -> void:
 
 ## Урон: пешком — наезд любой машины на скорости; за рулём — таран полиции.
 func _update_damage(delta: float) -> void:
+	if in_menu:
+		return
 	if _dmg_cd > 0.0:
 		_dmg_cd = maxf(0.0, _dmg_cd - delta)
 		return
@@ -689,6 +709,8 @@ func _update_wasted(delta: float) -> void:
 
 # ------------------------------------------------------------------- меню
 func _toggle_menu() -> void:
+	if in_menu:
+		return   # стартовое меню уже открыто — пауза не нужна
 	if menu == null:
 		_capture(not _captured)
 		return
@@ -703,6 +725,128 @@ func _menu_continue() -> void:
 	_capture(true)
 
 
+# ------------------------------------------------------------- главное меню
+## Стартовое меню: мир за ним живёт (город — фон), игрок заморожен.
+func _setup_main_menu() -> void:
+	in_menu = true
+	player.frozen = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	main_menu = MainMenuG.new()
+	main_menu.set_looks(LOOKS)
+	main_menu.on_play = Callable(self, "_menu_play")
+	main_menu.on_save = Callable(self, "_do_save")
+	main_menu.on_load = Callable(self, "_do_load")
+	main_menu.on_look = Callable(self, "_apply_look")
+	add_child(main_menu)
+	main_menu.open(_save_info())
+	main_menu.highlight_look(look_idx)
+	# возврат курсора/фокуса в окно — перевзять мышь (Wayland её отпускает)
+	var win := get_window()
+	win.mouse_entered.connect(_on_window_return)
+	win.focus_entered.connect(_on_window_return)
+
+
+func _menu_play() -> void:
+	in_menu = false
+	main_menu.close()
+	_capture(true)
+
+
+func _on_window_return() -> void:
+	if in_menu or (menu != null and menu.visible):
+		return
+	_capture(true)
+
+
+## Куда сохраняемся: деньги, здоровье, броня, плотность, время суток,
+## персонаж и позиция. Джипэг-просто: user://fga_save.json.
+func _do_save() -> String:
+	var pos: Vector3 = active_car.position if (mode == "drive" and active_car != null) else player.position
+	var d := {
+		"money": money,
+		"hp": hp,
+		"armor": armor,
+		"density": density,
+		"day": dayc.mode,
+		"look": look_idx,
+		"pos": [pos.x, pos.y, pos.z],
+		"saved_at": Time.get_datetime_string_from_system().replace("T", " "),
+	}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f == null:
+		return "Не получилось сохранить (нет доступа)"
+	f.store_string(JSON.stringify(d))
+	f.close()
+	return "Сохранено: $%d · %s" % [money, d["saved_at"]]
+
+
+func _do_load() -> String:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return "Сохранения нет"
+	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var d = JSON.parse_string(f.get_as_text())
+	f.close()
+	if d == null or not d.has("money"):
+		return "Сохранение повреждено"
+	money = int(d["money"])
+	hp = float(d["hp"])
+	armor = float(d["armor"])
+	density = clampi(int(d["density"]), 0, 2)
+	traffic.set_density(density)
+	peds.set_density(density)
+	look_idx = clampi(int(d.get("look", 0)), 0, LOOKS.size() - 1)
+	_apply_look(look_idx)
+	# время суток: плавный переход через dayc.next()
+	var day_target: int = clampi(int(d.get("day", dayc.mode)), 0, 2)
+	for i in 3:
+		if dayc.mode == day_target:
+			break
+		dayc.next()
+	# чистое состояние розыска
+	wanted = 0
+	_update_stars()
+	traffic.set_wanted(0, player.position)
+	if mode == "drive":
+		var car: Variant = active_car
+		player.collision_layer = 2
+		player.collision_mask = 1 | 4
+		car.driven = false
+		car.lights_on(false)
+		active_car = null
+		mode = "walk"
+		player.visible = true
+		player.hidden_in_car = false
+	var pos: Array = d["pos"]
+	var ground_fn: Callable = city_data["ground"]
+	var gy := float(ground_fn.call(float(pos[0]), float(pos[2])))
+	player.position = Vector3(float(pos[0]), maxf(float(pos[1]), gy + PLAYER_CAP * 0.5 + 0.05), float(pos[2]))
+	player.velocity = Vector3.ZERO
+	return "Загружено: $%d · HP %d · броня %d" % [money, int(hp), int(armor)]
+
+
+func _save_info() -> String:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return "Сохранение: нет"
+	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var d = JSON.parse_string(f.get_as_text())
+	f.close()
+	if d == null or not d.has("money"):
+		return "Сохранение: повреждено"
+	return "Сохранение: $%s · %s" % [str(d["money"]), str(d.get("saved_at", ""))]
+
+
+func _apply_look(i: int) -> void:
+	look_idx = clampi(i, 0, LOOKS.size() - 1)
+	var lk: Dictionary = LOOKS[look_idx]
+	player.look_jacket = lk["jacket"]
+	player.look_pants = lk["pants"]
+	player.look_skin = lk["skin"]
+	player.look_cap = lk["cap"]
+	player.apply_look()
+	if main_menu != null:
+		main_menu.highlight_look(look_idx)
+
+
 # ------------------------------------------------------------------- плотность
 func _cycle_density() -> void:
 	density = (density + 1) % 3
@@ -714,9 +858,12 @@ func _cycle_density() -> void:
 
 # ------------------------------------------------------------------- ввод
 func _unhandled_input(event: InputEvent) -> void:
-	if _shot >= 0 or _fps_mode:
+	if _shot >= 0 or _fps_mode or in_menu:
 		return
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	# Важно: вращаем камеру по нашему состоянию (_captured), а не по
+	# Input.mouse_mode — на Wayland (Hyprland) окно легко теряет фокус,
+	# ОС отпускает захват, и старый guard навсегда игнорировал мышь пешком.
+	if event is InputEventMouseMotion and _captured:
 		cam_yaw = wrapf(cam_yaw - event.relative.x * CAM_SENS, -PI, PI)
 		cam_pitch = clampf(cam_pitch - event.relative.y * CAM_SENS, -0.45, 1.05)
 		if mode == "drive":
@@ -724,7 +871,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			_firing = event.pressed and _captured and mode == "walk"
-		elif event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		elif event.pressed and not _captured:
 			_capture(true)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
@@ -885,6 +1032,7 @@ func _setup_hud() -> void:
 	# звёзды розыска — верхний центр
 	for i in 5:
 		var s: Control = StarG.new()
+		s.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		s.anchor_left = 0.5
 		s.anchor_right = 0.5
 		s.offset_left = -92.0 + i * 38.0
@@ -895,8 +1043,9 @@ func _setup_hud() -> void:
 		stars.push_back(s)
 	_update_stars()
 
-	# прицел
+	# прицел (IGNORE: не должен глотать клики по центру экрана)
 	crosshair = CrossG.new()
+	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	crosshair.anchor_left = 0.5
 	crosshair.anchor_right = 0.5
 	crosshair.anchor_top = 0.5
@@ -946,6 +1095,7 @@ func _setup_hud() -> void:
 
 	# спидометр
 	speed_root = Control.new()
+	speed_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	speed_root.anchor_left = 1.0
 	speed_root.anchor_right = 1.0
 	speed_root.anchor_top = 1.0

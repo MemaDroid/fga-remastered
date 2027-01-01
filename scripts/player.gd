@@ -21,6 +21,27 @@ var frozen := false
 var hidden_in_car := false
 var aiming := 0.0        # >0: рука с пистолетом поднята (таймер)
 
+# --- внешний вид (выбор персонажа в главном меню) ---
+var look_jacket := Color(0.98, 0.45, 0.1)
+var look_pants := Color(0.1, 0.1, 0.13)
+var look_skin := Color(0.85, 0.62, 0.5)
+var look_cap := Color(0.08, 0.07, 0.09)
+var _m_jacket: StandardMaterial3D
+var _m_pants: StandardMaterial3D
+var _m_skin: StandardMaterial3D
+var _m_cap: StandardMaterial3D
+
+
+## Перекрасить персонажа (после _ready материалы уже созданы).
+func apply_look() -> void:
+	if _m_jacket == null:
+		return
+	_m_jacket.albedo_color = look_jacket
+	_m_jacket.emission = look_jacket * 0.22
+	_m_pants.albedo_color = look_pants
+	_m_skin.albedo_color = look_skin
+	_m_cap.albedo_color = look_cap
+
 var _ground: Callable
 var _model: Node3D
 var _face := 0.0
@@ -113,18 +134,18 @@ func _build_model() -> void:
 	_model.name = "Model"
 	add_child(_model)
 
-	var jacket := StandardMaterial3D.new()
-	jacket.albedo_color = Color(0.98, 0.45, 0.1)
-	jacket.emission_enabled = true
-	jacket.emission = Color(0.98, 0.45, 0.1) * 0.22
-	jacket.roughness = 0.8
-	var pants := StandardMaterial3D.new()
-	pants.albedo_color = Color(0.1, 0.1, 0.13)
-	pants.roughness = 0.9
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color(0.85, 0.62, 0.5)
-	var hair := StandardMaterial3D.new()
-	hair.albedo_color = Color(0.08, 0.07, 0.09)
+	_m_jacket = StandardMaterial3D.new()
+	_m_jacket.albedo_color = look_jacket
+	_m_jacket.emission_enabled = true
+	_m_jacket.emission = look_jacket * 0.22
+	_m_jacket.roughness = 0.8
+	_m_pants = StandardMaterial3D.new()
+	_m_pants.albedo_color = look_pants
+	_m_pants.roughness = 0.9
+	_m_skin = StandardMaterial3D.new()
+	_m_skin.albedo_color = look_skin
+	_m_cap = StandardMaterial3D.new()
+	_m_cap.albedo_color = look_cap
 
 	# торс и голова
 	var torso := MeshInstance3D.new()
@@ -132,7 +153,7 @@ func _build_model() -> void:
 	tm.radius = 0.21
 	tm.height = 0.72
 	torso.mesh = tm
-	torso.material_override = jacket
+	torso.material_override = _m_jacket
 	torso.position = Vector3(0.0, 1.18, 0.0)
 	_model.add_child(torso)
 
@@ -141,7 +162,7 @@ func _build_model() -> void:
 	hm.radius = 0.155
 	hm.height = 0.31
 	head.mesh = hm
-	head.material_override = skin
+	head.material_override = _m_skin
 	head.position = Vector3(0.0, 1.68, 0.0)
 	_model.add_child(head)
 
@@ -150,15 +171,15 @@ func _build_model() -> void:
 	cm.radius = 0.165
 	cm.height = 0.2
 	cap.mesh = cm
-	cap.material_override = hair
+	cap.material_override = _m_cap
 	cap.position = Vector3(0.0, 1.73, 0.01)
 	_model.add_child(cap)
 
 	# конечности: пивот в суставе, меш вниз
-	_leg_l = _limb(pants, Vector3(0.11, 0.85, 0.15), Vector3(-0.105, 0.85, 0.0))
-	_leg_r = _limb(pants, Vector3(0.11, 0.85, 0.15), Vector3(0.105, 0.85, 0.0))
-	_arm_l = _limb(jacket, Vector3(0.1, 0.62, 0.12), Vector3(-0.3, 1.45, 0.0))
-	_arm_r = _limb(jacket, Vector3(0.1, 0.62, 0.12), Vector3(0.3, 1.45, 0.0))
+	_leg_l = _limb(_m_pants, Vector3(0.11, 0.85, 0.15), Vector3(-0.105, 0.85, 0.0))
+	_leg_r = _limb(_m_pants, Vector3(0.11, 0.85, 0.15), Vector3(0.105, 0.85, 0.0))
+	_arm_l = _limb(_m_jacket, Vector3(0.1, 0.62, 0.12), Vector3(-0.3, 1.45, 0.0))
+	_arm_r = _limb(_m_jacket, Vector3(0.1, 0.62, 0.12), Vector3(0.3, 1.45, 0.0))
 
 	# пистолет в правой руке
 	var gun := MeshInstance3D.new()
